@@ -16,6 +16,9 @@ a laptop.
 4. It calls ClawHub's reusable
    [`package-publish.yml`](https://github.com/openclaw/clawhub/blob/main/.github/workflows/package-publish.yml),
    pinned to an exact commit, to publish that exact artifact.
+5. When ClawHub accepts the publish, it creates a GitHub release for the tag.
+   The notes are the changelog entry and the ClawPack that was published is
+   attached. A failed publish creates no GitHub release.
 
 Every pull request and push to `main` runs the same build, pack and publish as a
 **dry run**, which publishes nothing and needs no token.
@@ -38,7 +41,7 @@ Move to keyless when that changes.
 - [ ] Get explicit approval for the release.
 - [ ] Merge, then tag the merge commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 - [ ] Watch the **Release to ClawHub** run finish, then check the package page
-      on clawhub.ai. ClawHub scans each release, and it can sit as pending first.
+      on clawhub.ai and the new GitHub release. ClawHub scans each release, and it can sit as pending first.
 
 ## Moving the ClawHub pin
 
