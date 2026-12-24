@@ -17,6 +17,11 @@ skill it bundles. Read this file before changing anything.
   and commit the result.
 - `assets/icon.png` is Hacker News's own mark, rendered at 512×512 from its SVG.
   Do not redraw it.
+- The minimum OpenClaw version is set by hand in `package.json`: `peerDependencies.openclaw`,
+  `openclaw.compat.pluginApi`, `openclaw.build.openclawVersion` and
+  `openclaw.install.minHostVersion`. `plugins build` keeps a floor that is already
+  there and never lowers it. Set it to the oldest OpenClaw you have actually run
+  the plugin on, and keep `devDependencies.openclaw` pinned to that version.
 - `scripts/pack-clawpack.sh` builds the archive that is published. Both CI and the
   release use it.
 
