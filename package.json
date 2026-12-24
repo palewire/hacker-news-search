@@ -32,14 +32,14 @@
     "check": "npm run lint && npm run format:check && npm run plugin:check && npm run coverage"
   },
   "peerDependencies": {
-    "openclaw": ">=2026.12.19"
+    "openclaw": ">=2026.12.18"
   },
   "dependencies": {
     "typebox": "^1.1.38"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^3.2.0",
-    "openclaw": "latest",
+    "openclaw": "2026.12.18",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.89.0",
     "typescript": "7.0.2",
@@ -50,16 +50,16 @@
       "./dist/index.js"
     ],
     "compat": {
-      "pluginApi": ">=2026.12.19"
+      "pluginApi": ">=2026.12.18"
     },
     "build": {
-      "openclawVersion": "2026.12.19"
+      "openclawVersion": "2026.12.18"
     },
     "install": {
       "clawhubSpec": "clawhub:@palewire/hacker-news-search",
       "npmSpec": "@palewire/hacker-news-search",
       "defaultChoice": "clawhub",
-      "minHostVersion": ">=2026.12.19"
+      "minHostVersion": ">=2026.12.18"
     }
   },
   "homepage": "https://github.com/palewire/hacker-news-search#readme",

@@ -11,6 +11,7 @@ All notable changes are recorded here. The format follows
 ### Changed
 
 - The ClawHub listing description no longer starts with "OpenClaw plugin and skill:".
+- The minimum OpenClaw version is now 2026.12.18, the version the plugin was tested on. The 1.1.0 and 1.1.1 releases asked for 2026.12.19 and would not install on 2026.12.18.
 
 ### Added
 
