@@ -1,57 +1,52 @@
 # Releasing
 
-The skill is published to [ClawHub](https://clawhub.ai) by a GitHub Actions
-workflow when a version tag is pushed. Nobody publishes from a laptop.
+The plugin, with its bundled skill, is published to [ClawHub](https://clawhub.ai)
+by a GitHub Actions workflow when a version tag is pushed. Nobody publishes from
+a laptop.
 
 ## How it works
 
-1. Pushing a tag like `v1.0.1` starts `.github/workflows/release.yaml`.
-2. The workflow runs every check, then reads the matching `## [1.0.1]` section
-   of `CHANGELOG.md`. A tag with no matching section fails.
-3. It calls ClawHub's own reusable workflow,
-   [`skill-publish.yml`](https://github.com/openclaw/clawhub/blob/main/.github/workflows/skill-publish.yml),
-   pinned to an exact commit, for the `skills/hacker-news-search` folder.
+1. Pushing a tag like `v1.1.0` starts `.github/workflows/release.yaml`.
+2. The workflow runs every check, confirms the tag matches the `version` in
+   `package.json`, and reads the matching `## [1.1.0]` section of
+   `CHANGELOG.md`. A mismatch or a missing section fails the run.
+3. It builds the plugin, packs it with `openclaw plugins pack` into a ClawPack
+   (compiled code, manifest and skill only) and uploads it as an artifact.
+4. It calls ClawHub's reusable
+   [`package-publish.yml`](https://github.com/openclaw/clawhub/blob/main/.github/workflows/package-publish.yml),
+   pinned to an exact commit, to publish that exact artifact.
 
-ClawHub picks the skill version: `1.0.0` for the first publish, then the next
-patch version, and it skips a skill whose files did not change. The tag starts a
-release but does not set the version. Keep the changelog section and the tag
-number in step by hand.
-
-Every pull request and push to `main` runs the same publish as a **dry run**,
-which publishes nothing and needs no token.
+Every pull request and push to `main` runs the same build, pack and publish as a
+**dry run**, which publishes nothing and needs no token.
 
 ## One-time setup (a person does this)
 
-ClawHub does not support keyless (OIDC) publishing for skills yet, so a token is
-required.
+1. Create a ClawHub API token for the publishing account.
+2. Add it as a repository secret named `CLAWHUB_TOKEN`.
 
-1. Create an API token for the publishing account on clawhub.ai, or with
-   `clawhub login` on a trusted machine.
-2. Add it as a repository secret named `CLAWHUB_TOKEN`
-   (Settings → Secrets and variables → Actions). Use a token you can revoke.
-3. Protect release tags so only maintainers can create `v*` tags
-   (Settings → Rules → Rulesets → new tag ruleset). The secret is available to
-   any workflow run from a tag, so the tag rule is what gates a release.
+ClawHub's docs describe keyless (OIDC) publishing for packages after a first
+token-authenticated publish, but say tag-push publishes still need the token.
+Move to keyless when that changes.
 
 ## Release checklist
 
-- [ ] `make verify` passes on `main`.
+- [ ] `npm run check` passes on `main`.
+- [ ] Set `version` in `package.json` and run `npm run plugin:build`.
 - [ ] Move the `Unreleased` entries in `CHANGELOG.md` under a new
       `## [x.y.z]` heading.
 - [ ] Get explicit approval for the release.
 - [ ] Merge, then tag the merge commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-- [ ] Watch the **Release to ClawHub** run finish, then check the skill's page
-      on clawhub.ai.
+- [ ] Watch the **Release to ClawHub** run finish, then check the package page
+      on clawhub.ai. ClawHub scans each release, and it can sit as pending first.
 
 ## Moving the ClawHub pin
 
-The workflow runs ClawHub's code with the token in scope, so the pin is a
-commit, not a branch. To update it, read the diff of
-`.github/workflows/skill-publish.yml` between the old and new commit, then change
+The workflow runs ClawHub's code with the token in scope, so the pin is a commit,
+not a branch. To update it, read the diff of
+`.github/workflows/package-publish.yml` between the old and new commit, then change
 both `uses:` lines in `ci.yaml` and `release.yaml` together.
 
-## Reusing this on another skill repository
+## Reusing this on another plugin
 
-Copy `release.yaml` and the `publish-dry-run` job from `ci.yaml`, change
-`skill_path`, and add the `CLAWHUB_TOKEN` secret. If you later move to a shared
-wrapper workflow, keep the same pinned ClawHub commit inside it.
+Copy `release.yaml` and the `pack` and `publish-dry-run` jobs from `ci.yaml`,
+change the artifact file name, and add the `CLAWHUB_TOKEN` secret.
