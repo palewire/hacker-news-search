@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2]
+
+### Changed
+
+- The ClawHub listing description no longer starts with "OpenClaw plugin and skill:".
+
 ### Added
 
 - Each ClawHub release now also creates a GitHub release with the changelog entry and the published archive.
