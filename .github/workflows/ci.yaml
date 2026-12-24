@@ -1,0 +1,95 @@
+name: Continuous integration
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check project
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # Exact uv version. Bump by hand; Dependabot does not track it.
+          version: "0.13.13"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Run static checks
+        run: make check
+
+      - name: Prune uv cache
+        run: uv cache prune --ci
+
+  test:
+    name: Test on Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install Python
+        run: uv python install ${{ matrix.python }}
+
+      - name: Install dependencies
+        run: make install
+        env:
+          UV_PYTHON: ${{ matrix.python }}
+
+      - name: Run tests and enforce coverage
+        run: make coverage
+        env:
+          UV_PYTHON: ${{ matrix.python }}
+
+      - name: Prune uv cache
+        run: uv cache prune --ci
+
+  publish-dry-run:
+    name: Preview the ClawHub publish
+    # Same-repository changes only: a fork cannot be granted the permission
+    # the publishing workflow asks for. A dry run publishes nothing and needs
+    # no token.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    needs: [check, test]
+    permissions:
+      contents: read
+      id-token: write
+    # Pinned to an exact ClawHub commit. Review the diff before moving the pin.
+    uses: openclaw/clawhub/.github/workflows/skill-publish.yml@d6213c25d170f909d395c286e87d614bc984539c
+    with:
+      skill_path: skills/hacker-news-search
+      dry_run: true

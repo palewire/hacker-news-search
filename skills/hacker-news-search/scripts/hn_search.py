@@ -14,8 +14,10 @@ import json
 import re
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from typing import TextIO
 from urllib import error, parse, request
 
 API = "https://hn.algolia.com/api/v1"
@@ -34,7 +36,7 @@ TYPES = {"story", "comment", "ask_hn", "show_hn", "poll", "job"}
 SORTS = {"relevance": "search", "date": "search_by_date"}
 
 
-class SearchFailed(Exception):
+class SearchFailedError(Exception):
     """The search could not be completed, so "no results" would be a false zero."""
 
 
@@ -82,7 +84,17 @@ class HackerNewsSearch:
         sleep: Function that pauses for some seconds. Tests replace it.
     """
 
-    def __init__(self, opener=None, sleep=time.sleep):
+    def __init__(
+        self,
+        opener: Callable[[str], bytes] | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        """Set up the searcher.
+
+        Args:
+            opener: Fetches an address and returns the body. Defaults to the network.
+            sleep: Pauses for some seconds.
+        """
         self._opener = opener or self._open
         self._sleep = sleep
 
@@ -97,10 +109,12 @@ class HackerNewsSearch:
             The response body.
 
         Raises:
-            urllib.error.URLError: On network or HTTP failure.
+            ValueError: If the address is not https.
         """
-        req = request.Request(address, headers={"User-Agent": "hacker-news-search"})
-        with request.urlopen(req, timeout=TIMEOUT) as response:
+        if not address.startswith("https://"):
+            raise ValueError("Only https addresses are allowed")
+        req = request.Request(address, headers={"User-Agent": "hacker-news-search"})  # noqa: S310
+        with request.urlopen(req, timeout=TIMEOUT) as response:  # noqa: S310
             return response.read()
 
     @staticmethod
@@ -135,7 +149,7 @@ class HackerNewsSearch:
 
     @staticmethod
     def plain(text: str | None) -> str:
-        """Turn Hacker News's HTML text into plain text, cut to a limit.
+        r"""Turn Hacker News's HTML text into plain text, cut to a limit.
 
         Args:
             text: HTML as Hacker News stores it, or None.
@@ -145,7 +159,7 @@ class HackerNewsSearch:
 
         Example:
             >>> HackerNewsSearch.plain("a &amp; b<p>c<a href='x'>d</a>")
-            'a & b\\n\\ncd'
+            'a & b\n\ncd'
         """
         if not text:
             return ""
@@ -164,9 +178,6 @@ class HackerNewsSearch:
         Returns:
             Whole seconds.
 
-        Raises:
-            ValueError: If the text is not a date or time.
-
         Example:
             >>> HackerNewsSearch._epoch("1970-01-02")
             86400
@@ -177,7 +188,7 @@ class HackerNewsSearch:
         return int(parsed.timestamp())
 
     @staticmethod
-    def _count(value, default: int, hard: int, name: str) -> int:
+    def _count(value: int | None, default: int, hard: int, name: str) -> int:
         """Check a requested count and cap it.
 
         Args:
@@ -212,7 +223,7 @@ class HackerNewsSearch:
             The decoded JSON object.
 
         Raises:
-            SearchFailed: If it fails twice or returns something unexpected.
+            SearchFailedError: If it fails twice or returns something unexpected.
         """
         for attempt in (1, 2):
             try:
@@ -221,18 +232,20 @@ class HackerNewsSearch:
                 if attempt == 1 and exc.code in (429, 500, 502, 503, 504):
                     self._sleep(RETRY_PAUSE)
                     continue
-                raise SearchFailed(f"Search returned HTTP {exc.code}") from exc
+                raise SearchFailedError(f"Search returned HTTP {exc.code}") from exc
             except (error.URLError, TimeoutError, OSError) as exc:
                 if attempt == 1:
                     self._sleep(RETRY_PAUSE)
                     continue
-                raise SearchFailed("Search could not be reached") from exc
+                raise SearchFailedError("Search could not be reached") from exc
             except ValueError as exc:
-                raise SearchFailed("Search returned something other than JSON") from exc
+                raise SearchFailedError(
+                    "Search returned something other than JSON"
+                ) from exc
             if not isinstance(data, dict):
-                raise SearchFailed("Search returned an unexpected shape")
+                raise SearchFailedError("Search returned an unexpected shape")
             return data
-        raise SearchFailed("Search failed")  # pragma: no cover
+        raise SearchFailedError("Search failed")  # pragma: no cover
 
     def _hit(self, raw: dict) -> Hit:
         """Turn one search hit into a Hit.
@@ -281,26 +294,23 @@ class HackerNewsSearch:
         Raises:
             ValueError: If the address is malformed or has no path segment
                 (a homepage or a section front).
-            SearchFailed: If the search could not be completed.
 
         Example:
-            >>> HackerNewsSearch(opener=lambda a: b'{"hits": [], "nbPages": 0}').find_url(
-            ...     "https://example.org/news/a-story-2026-01-01/"
-            ... )["pickups"]
+            >>> HackerNewsSearch(
+            ...     opener=lambda a: b'{"hits": [], "nbPages": 0}'
+            ... ).find_url("https://example.org/news/a-story-2026-01-01/")["pickups"]
             []
         """
         target = self.normalize(article_url)
         slug = target.rsplit("/", 1)[-1]
         if "/" not in target or not slug:
             raise ValueError("Needs an article address with a path, not a homepage")
-        query = parse.urlencode(
-            {
-                "query": slug,
-                "tags": "story",
-                "restrictSearchableAttributes": "url",
-                "hitsPerPage": 50,
-            }
-        )
+        query = parse.urlencode({
+            "query": slug,
+            "tags": "story",
+            "restrictSearchableAttributes": "url",
+            "hitsPerPage": 50,
+        })
         data = self._get(f"{API}/search?{query}")
         hits = []
         for raw in data.get("hits") or []:
@@ -337,7 +347,6 @@ class HackerNewsSearch:
 
         Raises:
             ValueError: If a setting is malformed or nothing to search for is given.
-            SearchFailed: If the search could not be completed.
         """
         known = {
             "query",
@@ -432,7 +441,10 @@ class HackerNewsSearch:
         }
 
     def item(
-        self, item_id, max_comments: int | None = None, max_depth: int | None = None
+        self,
+        item_id: int | str,
+        max_comments: int | None = None,
+        max_depth: int | None = None,
     ) -> dict:
         """Read one story or comment with its replies.
 
@@ -449,7 +461,6 @@ class HackerNewsSearch:
 
         Raises:
             ValueError: If the id or a limit is malformed.
-            SearchFailed: If it could not be read or does not exist.
         """
         if isinstance(item_id, bool) or not str(item_id).isdigit():
             raise ValueError("item must be a whole number")
@@ -460,7 +471,7 @@ class HackerNewsSearch:
         data = self._get(f"{API}/items/{int(item_id)}")
         out, left_out = [], False
 
-        def walk(children: list, level: int) -> None:
+        def walk(children: list | None, level: int) -> None:
             nonlocal left_out
             for child in children or []:
                 if child.get("author") is None and not child.get("text"):
@@ -468,16 +479,14 @@ class HackerNewsSearch:
                 if len(out) >= limit or level > depth:
                     left_out = True
                     continue
-                out.append(
-                    {
-                        "id": str(child.get("id")),
-                        "depth": level,
-                        "author": child.get("author") or "",
-                        "created_at": child.get("created_at") or "",
-                        "text": self.plain(child.get("text")),
-                        "hn_url": f"{HN_ITEM}{child.get('id')}",
-                    }
-                )
+                out.append({
+                    "id": str(child.get("id")),
+                    "depth": level,
+                    "author": child.get("author") or "",
+                    "created_at": child.get("created_at") or "",
+                    "text": self.plain(child.get("text")),
+                    "hn_url": f"{HN_ITEM}{child.get('id')}",
+                })
                 walk(child.get("children"), level + 1)
 
         walk(data.get("children"), 1)
@@ -527,7 +536,7 @@ class HackerNewsSearch:
         return results
 
     @staticmethod
-    def _safe(label: dict, call) -> dict:
+    def _safe(label: dict, call: Callable[[], dict]) -> dict:
         """Run one lookup and turn a failure into an error entry.
 
         Args:
@@ -539,11 +548,11 @@ class HackerNewsSearch:
         """
         try:
             return call()
-        except (ValueError, TypeError, SearchFailed) as exc:
+        except (ValueError, TypeError, SearchFailedError) as exc:
             return {**label, "error": str(exc)}
 
 
-def valid_request(payload) -> bool:
+def valid_request(payload: object) -> bool:
     """Check the shape of the input.
 
     Args:
@@ -576,7 +585,11 @@ def valid_request(payload) -> bool:
     return any(payload.get(k) for k in parts)
 
 
-def main(stdin=None, stdout=None, search: HackerNewsSearch | None = None) -> int:
+def main(
+    stdin: TextIO | None = None,
+    stdout: TextIO | None = None,
+    search: HackerNewsSearch | None = None,
+) -> int:
     """Read JSON from standard input and print results as JSON.
 
     Args:
@@ -597,7 +610,7 @@ def main(stdin=None, stdout=None, search: HackerNewsSearch | None = None) -> int
         payload = json.load(stdin)
     except ValueError:
         payload = None
-    if not valid_request(payload):
+    if payload is None or not valid_request(payload):
         print(
             'Expected JSON with "urls", "searches" and/or "items" lists '
             f"of at most {MAX_ITEMS} entries each.",
