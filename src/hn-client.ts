@@ -127,10 +127,14 @@ export function plainText(text: unknown): string {
     if (typeof text !== "string" || text === "") {
         return "";
     }
-    const stripped = text
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<p>/gi, "\n\n")
-        .replace(/<[^>]+>/g, "");
+    let stripped = text.replace(/<br\s*\/?>/gi, "\n").replace(/<p>/gi, "\n\n");
+    // Strip tags until none are left, so nested fragments such as "<scr<b>ipt>"
+    // cannot rebuild a tag after one pass.
+    for (let previous = ""; previous !== stripped;) {
+        previous = stripped;
+        stripped = stripped.replace(/<[^>]*>/g, "");
+    }
+    stripped = stripped.replace(/[<>]/g, "");
     const decoded = stripped.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
         if (body.startsWith("#x") || body.startsWith("#X")) {
             return String.fromCodePoint(Number.parseInt(body.slice(2), 16));

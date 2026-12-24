@@ -91,6 +91,10 @@ describe("helpers", () => {
         expect(plainText("a &amp; b<p>c<a href='x'>d</a>&#x27;&#39;&nbsp;&bogus;")).toBe(
             "a & b\n\ncd'' &bogus;",
         );
+        // Nested fragments must not rebuild a tag after one pass.
+        expect(plainText("a<scr<b>ipt>alert(1)</scr</b>ipt>b")).not.toMatch(/[<>]/);
+        // Hacker News writes a literal "<" as &lt;, which still comes through.
+        expect(plainText("1 &lt; 2 &amp;&amp; 3 &gt; 2")).toBe("1 < 2 && 3 > 2");
         expect(plainText(null)).toBe("");
         expect(plainText("x".repeat(5000))).toHaveLength(2000);
     });
