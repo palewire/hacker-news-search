@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     HackerNewsClient,
     SearchFailedError,
@@ -383,5 +383,25 @@ describe("failures never look like nothing found", () => {
         const { client } = clientWith(new Error("aborted"));
         controller.abort(new Error("cancelled"));
         await expect(client.search({ query: "x" }, controller.signal)).rejects.toThrow("cancelled");
+    });
+});
+
+describe("default network and timer", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    it("uses the global fetch and a real timer when none are injected", async () => {
+        vi.useFakeTimers();
+        const stub = vi
+            .fn()
+            .mockResolvedValueOnce(json({}, 503))
+            .mockResolvedValueOnce(json(hits([story(1)])));
+        vi.stubGlobal("fetch", stub);
+        const pending = new HackerNewsClient().search({ query: "x" });
+        await vi.runAllTimersAsync();
+        expect((await pending).hits).toHaveLength(1);
+        expect(stub).toHaveBeenCalledTimes(2);
     });
 });
