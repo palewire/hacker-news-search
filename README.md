@@ -11,12 +11,12 @@ An [OpenClaw](https://openclaw.ai) skill for searching Hacker News. It looks up 
 ## Use
 
 ```
-echo '{"searches": [{"query": "heat storms", "type": "story", "since": "2026-10-01"}]}' | python3 -B scripts/hn_search.py
-echo '{"urls": ["https://example.org/news/some-story-2026-01-01/"]}' | python3 -B scripts/hn_search.py
-echo '{"items": [30450336], "max_comments": 20}' | python3 -B scripts/hn_search.py
+echo '{"searches": [{"query": "heat storms", "type": "story", "since": "2026-10-01"}]}' | python3 -B skills/hacker-news-search/scripts/hn_search.py
+echo '{"urls": ["https://example.org/news/some-story-2026-01-01/"]}' | python3 -B skills/hacker-news-search/scripts/hn_search.py
+echo '{"items": [30450336], "max_comments": 20}' | python3 -B skills/hacker-news-search/scripts/hn_search.py
 ```
 
-See [SKILL.md](SKILL.md) for every setting and how an agent should read the results.
+See [SKILL.md](skills/hacker-news-search/SKILL.md) for every setting and how an agent should read the results.
 
 ## Limits
 
@@ -27,17 +27,16 @@ See [SKILL.md](SKILL.md) for every setting and how an agent should read the resu
 
 ## Install
 
-Copy this folder into your OpenClaw skills folder, or install from ClawHub once published.
+Install from [ClawHub](https://clawhub.ai) once published, or copy `skills/hacker-news-search/` into your OpenClaw skills folder.
 
 ## Develop
 
 ```
-python3 -B -m unittest discover -s scripts
-python3 -I -m doctest scripts/hn_search.py
-ruff check . && ruff format --check .
+make install
+make verify
 ```
 
-Tests use fake network responses only.
+Tests use fake network responses only. See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) and [RELEASING.md](RELEASING.md).
 
 ## License
 

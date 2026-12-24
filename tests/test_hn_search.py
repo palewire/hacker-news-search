@@ -6,7 +6,7 @@ import unittest
 from typing import ClassVar
 from urllib import error, parse
 
-from hn_search import HackerNewsSearch, SearchFailed, main, valid_request
+from hn_search import HackerNewsSearch, SearchFailedError, main, valid_request
 
 ARTICLE = "https://www.example.org/world/some-story-2026-01-01/"
 
@@ -126,14 +126,12 @@ class UrlTests(unittest.TestCase):
     def test_keeps_only_exact_matches(self):
         """Hits that share words but point elsewhere are dropped."""
         sr, _ = searcher(
-            reply(
-                [
-                    story(1, "http://example.org/world/some-story-2026-01-01?utm=1", 5),
-                    story(2, "https://example.org/other/some-story-2026-01-01", 99),
-                    story(3, ARTICLE, 20, 7),
-                    story(4, None, 50),
-                ]
-            )
+            reply([
+                story(1, "http://example.org/world/some-story-2026-01-01?utm=1", 5),
+                story(2, "https://example.org/other/some-story-2026-01-01", 99),
+                story(3, ARTICLE, 20, 7),
+                story(4, None, 50),
+            ])
         )
         result = sr.find_url(ARTICLE)
         self.assertEqual([p["id"] for p in result["pickups"]], ["3", "1"])
@@ -198,17 +196,15 @@ class SearchTests(unittest.TestCase):
     def test_filters_become_parameters(self):
         """Type, author, dates, points and sort reach the search."""
         sr, net = searcher(reply([]))
-        sr.search(
-            {
-                "query": "rust",
-                "type": "ask_hn",
-                "author": "pg",
-                "since": "1970-01-02",
-                "until": "1970-01-03",
-                "min_points": 50,
-                "sort": "date",
-            }
-        )
+        sr.search({
+            "query": "rust",
+            "type": "ask_hn",
+            "author": "pg",
+            "since": "1970-01-02",
+            "until": "1970-01-03",
+            "min_points": 50,
+            "sort": "date",
+        })
         sent = net.params()
         self.assertIn("/search_by_date?", net.addresses[0])
         self.assertEqual(sent["tags"], "ask_hn,author_pg")
@@ -250,15 +246,13 @@ class SearchTests(unittest.TestCase):
     def test_domain_keeps_only_that_site(self):
         """A site search drops hits whose link is on another host."""
         sr, net = searcher(
-            reply(
-                [
-                    story(1, "https://www.example.org/a"),
-                    story(2, "https://news.example.org/b"),
-                    story(3, "https://notexample.org/c"),
-                    story(4, "https://other.com/example.org"),
-                    story(5, None),
-                ]
-            )
+            reply([
+                story(1, "https://www.example.org/a"),
+                story(2, "https://news.example.org/b"),
+                story(3, "https://notexample.org/c"),
+                story(4, "https://other.com/example.org"),
+                story(5, None),
+            ])
         )
         result = sr.search({"domain": "example.org"})
         self.assertEqual([h["id"] for h in result["hits"]], ["1", "2"])
@@ -373,23 +367,23 @@ class FailureTests(unittest.TestCase):
     def test_two_failures_raise(self):
         """Two server errors give up."""
         sr, _ = searcher(http_error(503), http_error(503))
-        with self.assertRaisesRegex(SearchFailed, "HTTP 503"):
+        with self.assertRaisesRegex(SearchFailedError, "HTTP 503"):
             sr.search({"query": "x"})
 
     def test_client_error_not_retried(self):
         """A 400 is not retried."""
         sr, net = searcher(http_error(400))
-        with self.assertRaisesRegex(SearchFailed, "HTTP 400"):
+        with self.assertRaisesRegex(SearchFailedError, "HTTP 400"):
             sr.search({"query": "x"})
         self.assertEqual(len(net.addresses), 1)
 
     def test_unreachable_and_bad_bodies(self):
         """Network failure, non-JSON and wrong shapes are errors."""
         sr, _ = searcher(error.URLError("down"), error.URLError("down"))
-        with self.assertRaisesRegex(SearchFailed, "could not be reached"):
+        with self.assertRaisesRegex(SearchFailedError, "could not be reached"):
             sr.search({"query": "x"})
         for body in [b"<html>blocked</html>", b"[]"]:
-            with self.subTest(body=body), self.assertRaises(SearchFailed):
+            with self.subTest(body=body), self.assertRaises(SearchFailedError):
                 searcher(body)[0].search({"query": "x"})
 
     def test_failure_on_second_page_is_an_error(self):
@@ -397,19 +391,17 @@ class FailureTests(unittest.TestCase):
         sr, _ = searcher(
             reply([story(i) for i in range(100)], pages=3, total=300), http_error(400)
         )
-        with self.assertRaises(SearchFailed):
+        with self.assertRaises(SearchFailedError):
             sr.search({"query": "x", "max_results": 200})
 
     def test_one_failure_does_not_hide_the_rest(self):
         """run marks the failed part and still returns the others."""
         sr, _ = searcher(reply([story(1)]), http_error(400), reply([], total=0))
-        results = sr.run(
-            {
-                "urls": [ARTICLE, "https://example.org/a/b-1"],
-                "searches": [{"query": "x"}],
-                "items": [],
-            }
-        )
+        results = sr.run({
+            "urls": [ARTICLE, "https://example.org/a/b-1"],
+            "searches": [{"query": "x"}],
+            "items": [],
+        })
         self.assertEqual(len(results[0]["pickups"]), 1)
         self.assertIn("error", results[1])
         self.assertEqual(results[2]["hits"], [])
@@ -417,9 +409,11 @@ class FailureTests(unittest.TestCase):
     def test_run_reports_bad_parts(self):
         """Malformed parts get error entries, not crashes."""
         sr, _ = searcher()
-        results = sr.run(
-            {"urls": ["nonsense"], "searches": [{}, "text"], "items": ["x"]}
-        )
+        results = sr.run({
+            "urls": ["nonsense"],
+            "searches": [{}, "text"],
+            "items": ["x"],
+        })
         self.assertEqual(len(results), 4)
         self.assertTrue(all("error" in r for r in results))
 
