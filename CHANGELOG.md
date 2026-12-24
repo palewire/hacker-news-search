@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0]
+
+### Added
+
+- A plugin with three tools (`hn_search`, `hn_article_links`, `hn_item`), and the skill now ships inside it.
+
+### Changed
+
+- The code is TypeScript, and the Python helper is gone. The tools throw on failure instead of returning an `error` entry, except `hn_article_links`, which still reports each address on its own.
+- Tooling moved from `uv`, Ruff and `ty` to `npm`, `oxlint`, `oxfmt`, `tsc` and `vitest`.
+- Releases publish the plugin package to ClawHub from a version tag.
+
 ## [1.0.0]
 
 First public release of the skill.

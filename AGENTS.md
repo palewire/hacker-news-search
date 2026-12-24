@@ -1,39 +1,42 @@
 # AGENTS.md
 
-This repository holds one OpenClaw skill, `hacker-news-search`, and the tooling
-that checks and publishes it. Read this file before changing anything.
+This repository is one OpenClaw plugin, `@palewire/hacker-news-search`, with the
+skill it bundles. Read this file before changing anything.
 
 ## Layout
 
-- `skills/hacker-news-search/` is the skill. **Only this folder is published to
-  ClawHub**, so keep everything a user needs inside it and nothing else.
-  - `SKILL.md` tells an agent when and how to use the skill.
-  - `scripts/hn_search.py` is the helper. Standard library only.
-- `tests/` holds the tests and `check_skill.py`, which checks the skill folder.
-- `.github/workflows/` holds CI and the release workflow.
+- `src/hn-client.ts` holds all the logic: a `HackerNewsClient` class. It takes an
+  injectable `fetch`, so tests never touch the network.
+- `src/index.ts` is wiring only: it declares three tools and calls the client.
+- `src/*.test.ts` are the tests (`vitest`).
+- `skills/hacker-news-search/SKILL.md` is the bundled skill. It is text only and
+  is shown to an agent only when the plugin is enabled.
+- `openclaw.plugin.json` is **generated** by `openclaw plugins build`, apart from
+  the `skills` entry, which is kept by hand. Do not edit the rest. Run
+  `npm run plugin:build` and commit the result.
 
 ## Rules
 
-- The helper is read-only. It must never post, vote, log in or write files.
-- Keep it standard library only. Adding a dependency to the skill needs a reason.
-- A failed lookup must return an `error`, never an empty result.
-- Write plain language in `SKILL.md` and the docs. Keep Google-style docstrings
-  with arguments, returns, raises and an example.
+- Everything is read-only. The tools must never post, vote, log in or write files.
+- Keep runtime dependencies to `typebox`. Adding one needs a reason.
+- A failed lookup must fail loudly (throw), or for `hn_article_links` return an
+  `error` for that address. It must never return an empty result.
+- Write plain language in the skill and the docs. Add a doc comment to every
+  exported function and say what it throws.
 - Tests use fake responses only. No test may touch the network or an account.
 - Never commit tokens, `.env` files or real account details.
 
 ## Commands
 
-- `make install` installs the locked tools.
-- `make check` runs the fast checks: Ruff, `ty`, Zizmor and the skill check.
-- `make verify` runs everything CI runs.
-- `make fix` applies Ruff's fixes and formatting.
-
-Run `make verify` before opening a pull request.
+- `npm ci --ignore-scripts` installs the locked tools.
+- `npm run check` runs lint, format check, manifest validation, tests and the
+  coverage floor. Run it before opening a pull request.
+- `npm run format` formats the source.
+- `npm run plugin:build` rebuilds the manifest after changing a tool.
 
 ## Workflows and releasing
 
-- Pin every action to a version, and pin ClawHub's reusable workflow to an exact
+- Pin every action to a commit, and pin ClawHub's reusable workflow to an exact
   commit. Review the diff before moving a pin.
 - Publishing needs the `CLAWHUB_TOKEN` repository secret. Do not create, read,
   print or rotate it. A person does that. See `RELEASING.md`.

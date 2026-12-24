@@ -4,25 +4,27 @@ Thanks for helping. Bug reports, ideas and pull requests are welcome.
 
 ## Set up
 
-You need [uv](https://docs.astral.sh/uv/).
+You need Node 24 and npm.
 
 ```sh
-make install
-make hooks      # runs the pre-commit checks once over everything
+npm ci --ignore-scripts
+npm run check
 ```
 
 ## Make a change
 
 1. Branch from `main`.
-2. Change the skill in `skills/hacker-news-search/` or its tests in `tests/`.
-3. Add or update tests. They use fake responses and never touch the network.
-4. Run `make verify`.
+2. Change `src/` and its tests. Tests use fake responses and never touch the
+   network.
+3. If you changed a tool's name or parameters, run `npm run plugin:build` and
+   commit the regenerated `openclaw.plugin.json`.
+4. Run `npm run check`.
 5. Add a line under `Unreleased` in `CHANGELOG.md` for any change a user would
    notice.
 6. Open a pull request and fill in the template.
 
 ## Ground rules
 
-- The skill stays read-only and standard library only.
-- A failed lookup returns an error, never an empty list.
+- The plugin stays read-only and keeps its dependencies minimal.
+- A failed lookup is an error, never an empty result.
 - Be kind. See the [code of conduct](CODE_OF_CONDUCT.md).

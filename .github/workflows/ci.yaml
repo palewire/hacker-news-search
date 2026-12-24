@@ -24,72 +24,67 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Exact uv version. Bump by hand; Dependabot does not track it.
-          version: "0.13.13"
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
+          node-version: "24"
+          cache: npm
 
       - name: Install dependencies
-        run: make install
+        run: npm ci --ignore-scripts
 
-      - name: Run static checks
-        run: make check
+      - name: Lint, format, validate and test
+        run: npm run check
 
-      - name: Prune uv cache
-        run: uv cache prune --ci
-
-  test:
-    name: Test on Python ${{ matrix.python }}
+  pack:
+    name: Pack the plugin
+    needs: [check]
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Setup uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          version: "0.13.13"
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Install Python
-        run: uv python install ${{ matrix.python }}
+          node-version: "24"
+          cache: npm
 
       - name: Install dependencies
-        run: make install
-        env:
-          UV_PYTHON: ${{ matrix.python }}
+        run: npm ci --ignore-scripts
 
-      - name: Run tests and enforce coverage
-        run: make coverage
-        env:
-          UV_PYTHON: ${{ matrix.python }}
+      - name: Build and pack
+        run: |
+          npm run build
+          mkdir -p clawpack
+          npx openclaw plugins pack --out clawpack/hacker-news-search.tgz
 
-      - name: Prune uv cache
-        run: uv cache prune --ci
+      - name: Save the ClawPack
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clawpack
+          path: clawpack/hacker-news-search.tgz
+          if-no-files-found: error
 
   publish-dry-run:
     name: Preview the ClawHub publish
-    # Same-repository changes only: a fork cannot be granted the permission
-    # the publishing workflow asks for. A dry run publishes nothing and needs
-    # no token.
+    # Same-repository changes only: a fork cannot be granted the permission the
+    # publishing workflow asks for. A dry run publishes nothing and needs no token.
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    needs: [check, test]
+    needs: [pack]
     permissions:
+      actions: read
       contents: read
       id-token: write
     # Pinned to an exact ClawHub commit. Review the diff before moving the pin.
-    uses: openclaw/clawhub/.github/workflows/skill-publish.yml@d6213c25d170f909d395c286e87d614bc984539c
+    uses: openclaw/clawhub/.github/workflows/package-publish.yml@9b2fe558d26dd1f73fa7bed106fbc8d8eb93edfd
     with:
-      skill_path: skills/hacker-news-search
       dry_run: true
+      package_artifact_name: clawpack
+      source_repo: ${{ github.repository }}
+      source_commit: ${{ github.event.pull_request.head.sha || github.sha }}
+      source_ref: ${{ github.head_ref || github.ref_name }}
