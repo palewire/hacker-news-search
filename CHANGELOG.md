@@ -6,6 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1]
+
+### Added
+
+- The Hacker News icon, so the plugin has a thumbnail in the catalog.
+- A catalog category (`research`), three starter prompts and `replaySafe` tool metadata in the manifest.
+- Package metadata: author, homepage, bug tracker, keywords and install hints.
+
+### Changed
+
+- The plugin loads on demand instead of at Gateway startup.
+- The release archive now includes the icon, README and license, which `openclaw plugins pack` leaves out.
+
 ## [1.1.0]
 
 ### Added

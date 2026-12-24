@@ -12,6 +12,8 @@ export default defineToolPlugin({
     name: "Hacker News Search",
     description:
         "Search Hacker News stories and comments, find who shared an article, and read a discussion.",
+    // contracts.tools lets OpenClaw load the plugin only when one of its tools is needed.
+    activation: { onStartup: false },
     tools: (tool) => [
         tool({
             name: "hn_search",

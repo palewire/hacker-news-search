@@ -2,17 +2,25 @@
   "id": "hacker-news-search",
   "name": "Hacker News Search",
   "description": "Search Hacker News stories and comments, find who shared an article, and read a discussion.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "configSchema": {
     "type": "object",
     "properties": {},
     "additionalProperties": false
   },
   "activation": {
-    "onStartup": true
+    "onStartup": false
   },
   "skills": [
     "./skills"
+  ],
+  "categories": [
+    "research"
+  ],
+  "recommendedPrompts": [
+    "Who on Hacker News shared this article, and what did they say?",
+    "Search Hacker News for discussion of a topic this week.",
+    "Summarize the comments under a Hacker News story."
   ],
   "contracts": {
     "tools": [
@@ -20,5 +28,16 @@
       "hn_article_links",
       "hn_item"
     ]
+  },
+  "toolMetadata": {
+    "hn_search": {
+      "replaySafe": true
+    },
+    "hn_article_links": {
+      "replaySafe": true
+    },
+    "hn_item": {
+      "replaySafe": true
+    }
   }
 }

@@ -10,8 +10,9 @@ a laptop.
 2. The workflow runs every check, confirms the tag matches the `version` in
    `package.json`, and reads the matching `## [1.1.0]` section of
    `CHANGELOG.md`. A mismatch or a missing section fails the run.
-3. It builds the plugin, packs it with `openclaw plugins pack` into a ClawPack
-   (compiled code, manifest and skill only) and uploads it as an artifact.
+3. It runs `scripts/pack-clawpack.sh`, which builds the plugin, packs it with
+   `openclaw plugins pack` and adds the icon, README and license that command
+   leaves out. The archive is uploaded as an artifact.
 4. It calls ClawHub's reusable
    [`package-publish.yml`](https://github.com/openclaw/clawhub/blob/main/.github/workflows/package-publish.yml),
    pinned to an exact commit, to publish that exact artifact.

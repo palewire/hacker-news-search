@@ -11,9 +11,14 @@ skill it bundles. Read this file before changing anything.
 - `src/*.test.ts` are the tests (`vitest`).
 - `skills/hacker-news-search/SKILL.md` is the bundled skill. It is text only and
   is shown to an agent only when the plugin is enabled.
-- `openclaw.plugin.json` is **generated** by `openclaw plugins build`, apart from
-  the `skills` entry, which is kept by hand. Do not edit the rest. Run
-  `npm run plugin:build` and commit the result.
+- `openclaw.plugin.json` is **generated** by `openclaw plugins build`. The fields
+  `skills`, `categories`, `recommendedPrompts` and `toolMetadata` are kept by
+  hand and survive a rebuild. Do not edit the rest. Run `npm run plugin:build`
+  and commit the result.
+- `assets/icon.png` is Hacker News's own mark, rendered at 512×512 from its SVG.
+  Do not redraw it.
+- `scripts/pack-clawpack.sh` builds the archive that is published. Both CI and the
+  release use it.
 
 ## Rules
 

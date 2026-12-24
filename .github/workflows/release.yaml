@@ -78,10 +78,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Build and pack
-        run: |
-          npm run build
-          mkdir -p clawpack
-          npx openclaw plugins pack --out clawpack/hacker-news-search.tgz
+        run: scripts/pack-clawpack.sh clawpack/hacker-news-search.tgz
 
       - name: Save the ClawPack
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
